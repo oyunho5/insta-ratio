@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="비율 맞춤">
+<meta name="theme-color" content="#ff5a36">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>인스타 비율 맞춤</title>
+<meta name="claude:search" content="사진을 자르지 않고 인스타그램 비율(1:1, 4:5, 3:4, 1.91:1, 9:16)에 맞춰 주는 웹앱이에요. 사진을 고르고 비율과 배경(블러, 흰색, 검정, 원하는 색)을 정한 뒤, 손가락으로 위치와 크기를 맞춰 1080px 이미지로 저장해요. 노크롭, 여백 채우기, 블러 배경 편집기와 비슷해요.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.css">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f1ec,#121212);--panel:light-dark(#ffffff,#1d1d1d);--ink:light-dark(#151515,#f2f2f2);--mute:light-dark(#6b6660,#a39f99);--line:light-dark(#e3ddd4,#2e2e2e);--acc:#ff5a36;--stage:light-dark(#e8e3db,#0a0a0a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Pretendard,-apple-system,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.app{max-width:1100px;margin:0 auto;min-height:100dvh;display:flex;flex-direction:column}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px}
+h1{font-size:20px;line-height:1.1;margin:0;font-weight:800;letter-spacing:-.02em}
+.ghost{padding:10px 14px;border-radius:999px;border:1px solid var(--line);background:var(--panel);font-size:15px;min-height:44px;font-weight:600}
+.main{flex:1;display:grid;gap:0;grid-template-columns:minmax(0,1fr)}
+@media(min-width:860px){.main{grid-template-columns:minmax(0,1fr) 340px;gap:20px;padding:0 16px 16px}.stage{border-radius:20px}.panel{border-radius:20px;align-self:start}}
+.stage{background:var(--stage);display:grid;place-items:center;padding:20px;min-height:56dvh;position:relative;overflow:hidden}
+.frame{position:relative;max-width:100%;max-height:62dvh;box-shadow:0 10px 40px rgba(0,0,0,.25);touch-action:none;cursor:grab}
+.frame:active{cursor:grabbing}
+canvas#view{display:block;width:100%;height:100%}
+.safe{position:absolute;inset:0;margin:auto;border:2px dashed rgba(255,255,255,.95);outline:2px dashed rgba(0,0,0,.35);outline-offset:-4px;pointer-events:none;display:none}
+.safe span{position:absolute;top:6px;left:50%;transform:translateX(-50%);font-size:12px;font-weight:700;background:rgba(0,0,0,.55);color:#fff;padding:2px 8px;border-radius:99px;white-space:nowrap}
+.panel{background:var(--panel);padding:18px 16px 28px;display:grid;gap:18px}
+.label{font-size:13px;color:var(--mute);font-weight:600;margin-bottom:8px;display:flex;justify-content:space-between}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:44px;padding:8px 12px;border-radius:12px;border:1.5px solid var(--line);font-weight:700;font-size:15px;display:flex;align-items:center;gap:8px}
+.chip[aria-pressed=true]{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 12%,transparent);color:var(--ink)}
+.chip i{display:block;border:2px solid currentColor;border-radius:2px;opacity:.7}
+.chip small{font-weight:500;color:var(--mute);font-size:12px}
+.sw{width:22px;height:22px;border-radius:50%;border:1px solid var(--line)}
+input[type=range]{width:100%;accent-color:var(--acc);height:32px}
+input[type=color]{position:absolute;opacity:0;width:1px;height:1px}
+.save{min-height:54px;border-radius:16px;background:var(--acc);color:#fff;font-weight:800;font-size:18px;width:100%}
+.save:disabled{opacity:.4}
+.hint{font-size:13px;color:var(--mute);margin:0}
+.toggle{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:600;font-size:15px}
+.toggle input{width:22px;height:22px;accent-color:var(--acc)}
+.empty{display:grid;place-items:center;text-align:center;gap:22px;padding:30px 20px;flex:1}
+.empty h2{font-size:clamp(30px,7vw,46px);line-height:1.08;margin:0;font-weight:800;letter-spacing:-.03em}
+.empty p{margin:0;color:var(--mute);max-width:34ch}
+.shapes{display:flex;align-items:flex-end;gap:14px;height:170px}
+.shapes div{border-radius:10px;background:linear-gradient(160deg,#ffb199,#ff5a36 55%,#c2185b);position:relative;box-shadow:0 8px 24px rgba(255,90,54,.25)}
+.shapes div::after{content:attr(data-r);position:absolute;bottom:-26px;left:0;right:0;font-size:13px;font-weight:700;color:var(--mute)}
+.pick{min-height:56px;padding:0 30px;border-radius:999px;background:var(--acc);color:#fff;font-weight:800;font-size:18px}
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;place-items:center;padding:16px;z-index:9}
+.sheet.on{display:grid}
+.card{background:var(--panel);border-radius:22px;padding:18px;max-width:440px;width:100%;max-height:92dvh;overflow:auto;display:grid;gap:12px}
+.card img{width:100%;border-radius:10px;display:block;-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto}
+.card h3{margin:0;font-size:20px}
+.card .size{font-weight:700;color:var(--acc)}
+.actions{display:grid;gap:8px}
+.zoomrow{display:flex;gap:8px;align-items:center}
+.zoomrow input{flex:1}
+[hidden]{display:none!important}
+@media(prefers-reduced-motion:no-preference){.chip,.save,.pick{transition:transform .1s}.chip:active,.save:active,.pick:active{transform:scale(.97)}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>인스타 비율 맞춤</h1>
+    <button class="ghost" id="again" hidden>다른 사진</button>
+  </header>
+
+  <section class="empty" id="empty">
+    <div class="shapes" aria-hidden="true">
+      <div data-r="1:1" style="width:88px;height:88px"></div>
+      <div data-r="4:5" style="width:88px;height:110px"></div>
+      <div data-r="9:16" style="width:76px;height:135px"></div>
+    </div>
+    <h2>자르지 말고,<br>비율만 맞추세요</h2>
+    <p>사진을 고르면 4:5 블러 배경으로 바로 맞춰 드려요. 저장만 누르면 끝이에요.</p>
+    <button class="pick" id="pick">사진 고르기</button>
+  </section>
+
+  <div class="main" id="editor" hidden>
+    <div class="stage" id="stage">
+      <div class="frame" id="frame">
+        <canvas id="view"></canvas>
+        <div class="safe" id="safe"><span>프로필 그리드에 보이는 부분</span></div>
+      </div>
+    </div>
+    <div class="panel">
+      <div>
+        <div class="label">비율</div>
+        <div class="row" id="ratios"></div>
+      </div>
+      <div>
+        <div class="label">배경</div>
+        <div class="row" id="bgs"></div>
+        <input type="color" id="color" value="#ff5a36" aria-label="배경 색 고르기">
+      </div>
+      <div id="blurBox">
+        <div class="label"><span>블러 강도</span><span id="blurVal"></span></div>
+        <input type="range" id="blur" min="1" max="10" value="6" aria-label="블러 강도">
+      </div>
+      <div>
+        <div class="label"><span>사진 크기</span><span id="zoomVal"></span></div>
+        <div class="zoomrow">
+          <input type="range" id="zoom" min="50" max="300" value="100" aria-label="사진 크기">
+          <button class="ghost" id="reset">가운데로</button>
+        </div>
+        <p class="hint">사진을 손가락으로 끌어 옮기고, 두 손가락으로 크기를 바꿔요.</p>
+      </div>
+      <label class="toggle" id="safeBox"><input type="checkbox" id="safeOn" checked> 프로필 그리드(3:4) 안전 영역 보기</label>
+      <button class="save" id="save" disabled>저장하기</button>
+    </div>
+  </div>
+</div>
+
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="doneT">
+  <div class="card">
+    <h3 id="doneT">완성됐어요</h3>
+    <div>크기 <span class="size" id="doneSize"></span></div>
+    <img id="out" alt="완성된 사진">
+    <div class="actions">
+      <button class="save" id="dl" hidden>사진 저장하기</button>
+    </div>
+    <p class="hint" id="howto">버튼이 안 되면 위 사진을 <b>길게 눌러 '사진 앱에 저장'</b>을 고르세요. 컴퓨터는 오른쪽 클릭 후 '이미지 저장'이에요.</p>
+    <p class="hint" id="shareHint" hidden>공유 창이 뜨면 <b>'이미지 저장'</b>을 누르세요. 사진 앱에 바로 저장돼요.</p>
+    <p class="hint" id="filesHint" hidden>아이폰에서는 '파일' 앱에 저장돼요. 파일 앱에서 사진을 열고 공유 버튼 → '이미지 저장'을 누르면 사진 앱으로 옮겨져요.</p>
+    <div class="actions">
+      <button class="ghost" id="close">편집으로 돌아가기</button>
+    </div>
+  </div>
+</div>
+
+<input type="file" id="file" accept="image/*" hidden>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const RATIOS=[{k:'1:1',w:1080,h:1080,n:'정사각'},{k:'4:5',w:1080,h:1350,n:'피드'},{k:'3:4',w:1080,h:1440,n:'새 그리드'},{k:'1.91:1',w:1080,h:566,n:'가로'},{k:'9:16',w:1080,h:1920,n:'릴스·스토리'}];
+const BGS=[{k:'blur',n:'블러'},{k:'#ffffff',n:'흰색'},{k:'#000000',n:'검정'},{k:'custom',n:'색 고르기'}];
+let saved={};try{saved=JSON.parse(localStorage.getItem('ratio-prefs')||'{}')}catch(e){}
+const S={ratio:saved.ratio||'4:5',bg:saved.bg||'blur',color:saved.color||'#ff5a36',blur:saved.blur||6,scale:1,ox:0,oy:0,img:null,bgCache:null};
+const view=$('view'),ctx=view.getContext('2d');
+let downloads=null,outBlob=null;
+
+function remember(){try{localStorage.setItem('ratio-prefs',JSON.stringify({ratio:S.ratio,bg:S.bg,color:S.color,blur:S.blur}))}catch(e){}}
+const R=()=>RATIOS.find(r=>r.k===S.ratio);
+
+function renderChips(){
+  $('ratios').innerHTML=RATIOS.map(r=>{const s=22/Math.max(r.w,r.h);return `<button class="chip" data-r="${r.k}" aria-pressed="${r.k===S.ratio}"><i style="width:${Math.round(r.w*s)}px;height:${Math.round(r.h*s)}px"></i>${r.k} <small>${r.n}</small></button>`}).join('');
+  $('bgs').innerHTML=BGS.map(b=>{const c=b.k==='blur'?'linear-gradient(135deg,#bbb,#666)':b.k==='custom'?S.color:b.k;return `<button class="chip" data-b="${b.k}" aria-pressed="${b.k===S.bg}"><span class="sw" style="background:${c}"></span>${b.n}</button>`}).join('');
+  $('blurBox').hidden=S.bg!=='blur';
+  $('blur').value=S.blur;$('blurVal').textContent=S.blur;
+  $('color').value=S.color;
+}
+
+function fitScale(r,img){return Math.min(r.w/img.naturalWidth,r.h/img.naturalHeight)}
+
+function makeBg(r){
+  const c=document.createElement('canvas');c.width=r.w;c.height=r.h;const g=c.getContext('2d');
+  if(S.bg!=='blur'){g.fillStyle=S.bg==='custom'?S.color:S.bg;g.fillRect(0,0,r.w,r.h);return c}
+  const img=S.img,cover=Math.max(r.w/img.naturalWidth,r.h/img.naturalHeight)*1.08;
+  const dw=img.naturalWidth*cover,dh=img.naturalHeight*cover;
+  // blur by shrinking then enlarging in steps (works in every browser)
+  const f=Math.max(2,Math.round(4+S.blur*5));
+  let sw=Math.max(4,Math.round(r.w/f)),sh=Math.max(4,Math.round(r.h/f));
+  let t=document.createElement('canvas');t.width=sw;t.height=sh;let tg=t.getContext('2d');
+  tg.imageSmoothingQuality='high';
+  tg.drawImage(img,(r.w-dw)/2/r.w*sw,(r.h-dh)/2/r.h*sh,dw/r.w*sw,dh/r.h*sh);
+  while(sw*2<r.w){const n=document.createElement('canvas');n.width=sw*2;n.height=sh*2;const ng=n.getContext('2d');ng.imageSmoothingQuality='high';ng.drawImage(t,0,0,n.width,n.height);t=n;sw*=2;sh*=2}
+  g.imageSmoothingQuality='high';g.drawImage(t,0,0,r.w,r.h);
+  g.fillStyle='rgba(0,0,0,.12)';g.fillRect(0,0,r.w,r.h);
+  return c;
+}
+
+function draw(target){
+  const r=R(),img=S.img;if(!img)return;
+  const c=target||view,g=target?target.getContext('2d'):ctx;
+  if(!target&&(view.width!==r.w||view.height!==r.h)){view.width=r.w;view.height=r.h}
+  if(!S.bgCache)S.bgCache=makeBg(r);
+  g.drawImage(S.bgCache,0,0);
+  const s=fitScale(r,img)*S.scale,dw=img.naturalWidth*s,dh=img.naturalHeight*s;
+  g.imageSmoothingQuality='high';
+  g.drawImage(img,(r.w-dw)/2+S.ox,(r.h-dh)/2+S.oy,dw,dh);
+  if(!target){$('zoomVal').textContent=Math.round(S.scale*100)+'%';$('zoom').value=Math.round(S.scale*100)}
+}
+
+function layout(){
+  const r=R(),st=$('stage'),fr=$('frame');
+  const aw=st.clientWidth-40,ah=Math.min(window.innerHeight*.62,st.clientHeight-40||window.innerHeight*.56);
+  const k=Math.min(aw/r.w,ah/r.h);
+  fr.style.width=Math.round(r.w*k)+'px';fr.style.height=Math.round(r.h*k)+'px';
+  // 3:4 grid safe area: biggest centered 3:4 box inside the output
+  const sf=$('safe'),show=$('safeOn').checked&&r.k!=='3:4';
+  $('safeBox').hidden=r.k==='3:4';
+  sf.style.display=show?'block':'none';
+  if(show){let w=r.w,h=w*4/3;if(h>r.h){h=r.h;w=h*3/4}sf.style.width=(w/r.w*100)+'%';sf.style.height=(h/r.h*100)+'%'}
+}
+
+function refresh(bgChanged){if(bgChanged)S.bgCache=null;renderChips();layout();draw();remember()}
+
+function load(file){
+  if(!file)return;
+  const url=URL.createObjectURL(file),img=new Image();
+  img.onload=()=>{S.img=img;S.scale=1;S.ox=0;S.oy=0;$('empty').hidden=true;$('editor').hidden=false;$('again').hidden=false;$('save').disabled=false;refresh(true)};
+  img.onerror=()=>{URL.revokeObjectURL(url);$('empty').querySelector('p').textContent='이 사진은 열 수 없어요. JPG나 PNG 사진으로 다시 골라 주세요.'};
+  img.src=url;
+}
+
+$('pick').onclick=$('again').onclick=()=>{$('file').value='';$('file').click()};
+$('file').onchange=e=>load(e.target.files[0]);
+$('ratios').onclick=e=>{const b=e.target.closest('[data-r]');if(!b)return;S.ratio=b.dataset.r;S.ox=0;S.oy=0;refresh(true)};
+$('bgs').onclick=e=>{const b=e.target.closest('[data-b]');if(!b)return;S.bg=b.dataset.b;if(S.bg==='custom')$('color').click();refresh(true)};
+$('color').oninput=e=>{S.color=e.target.value;S.bg='custom';refresh(true)};
+$('blur').oninput=e=>{S.blur=+e.target.value;refresh(true)};
+$('zoom').oninput=e=>{S.scale=e.target.value/100;draw()};
+$('reset').onclick=()=>{S.scale=1;S.ox=0;S.oy=0;draw()};
+$('safeOn').onchange=layout;
+
+// drag & pinch
+const fr=$('frame'),pts=new Map();let last=null;
+const k=()=>view.width/view.clientWidth;
+function snap(){if(pts.size===2){const [a,b]=[...pts.values()];last={d:Math.hypot(a.x-b.x,a.y-b.y),cx:(a.x+b.x)/2,cy:(a.y+b.y)/2}}else if(pts.size===1){const a=[...pts.values()][0];last={x:a.x,y:a.y}}else last=null}
+fr.addEventListener('pointerdown',e=>{fr.setPointerCapture(e.pointerId);pts.set(e.pointerId,{x:e.clientX,y:e.clientY});snap()});
+fr.addEventListener('pointermove',e=>{
+  if(!pts.has(e.pointerId)||!last)return;pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(pts.size===2){const [a,b]=[...pts.values()],d=Math.hypot(a.x-b.x,a.y-b.y),cx=(a.x+b.x)/2,cy=(a.y+b.y)/2;
+    const ns=Math.min(4,Math.max(.3,S.scale*d/last.d)),m=ns/S.scale;S.ox=S.ox*m+(cx-last.cx)*k();S.oy=S.oy*m+(cy-last.cy)*k();S.scale=ns;last={d,cx,cy}}
+  else{S.ox+=(e.clientX-last.x)*k();S.oy+=(e.clientY-last.y)*k();last={x:e.clientX,y:e.clientY}}
+  draw();
+});
+const up=e=>{pts.delete(e.pointerId);snap()};
+fr.addEventListener('pointerup',up);fr.addEventListener('pointercancel',up);
+fr.addEventListener('wheel',e=>{e.preventDefault();const ns=Math.min(4,Math.max(.3,S.scale*(e.deltaY<0?1.06:1/1.06))),m=ns/S.scale;S.ox*=m;S.oy*=m;S.scale=ns;draw()},{passive:false});
+
+// save
+$('save').onclick=()=>{
+  const r=R(),c=document.createElement('canvas');c.width=r.w;c.height=r.h;draw(c);
+  c.toBlob(b=>{
+    if(!b)return;outBlob=b;
+    const fr2=new FileReader();fr2.onload=()=>{$('out').src=fr2.result};fr2.readAsDataURL(b);$('doneSize').textContent=`${r.w} × ${r.h} px · ${r.k}`;
+    $('dl').hidden=!(downloads||canShare(b)||!isIOS);$('shareHint').hidden=!(!downloads&&canShare(b));$('sheet').classList.add('on');$('close').focus();
+  },'image/jpeg',.93);
+};
+const isIOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+function fname(){const d=new Date(),p=n=>String(n).padStart(2,'0');return `insta_${S.ratio.replace(':','x')}_${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.jpg`}
+function canShare(b){try{return !!(navigator.canShare&&navigator.canShare({files:[new File([b],'a.jpg',{type:'image/jpeg'})]}))}catch(e){return false}}
+$('dl').onclick=async()=>{
+  if(!outBlob)return;
+  const file=new File([outBlob],fname(),{type:'image/jpeg'});
+  if(!downloads&&canShare(outBlob)){
+    // standalone site: iPhone share sheet -> '이미지 저장' goes straight to Photos
+    try{await navigator.share({files:[file]})}catch(e){}
+    return;
+  }
+  if(!downloads){const a=document.createElement('a');a.href=URL.createObjectURL(outBlob);a.download=file.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);return}
+  const d=new Date(),p=n=>String(n).padStart(2,'0');
+  try{$('filesHint').hidden=!/iP(hone|ad|od)/.test(navigator.userAgent);await downloads.save({filename:`insta_${S.ratio.replace(':','x')}_${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.jpg`,data:outBlob})}catch(e){$('howto').textContent='파일 저장이 취소됐어요. 위 사진을 길게 누르거나 오른쪽 클릭해서 저장할 수 있어요.'}
+};
+$('close').onclick=()=>$('sheet').classList.remove('on');
+$('sheet').onclick=e=>{if(e.target.id==='sheet')$('sheet').classList.remove('on')};
+document.addEventListener('keydown',e=>{if(e.key==='Escape')$('sheet').classList.remove('on')});
+
+new ResizeObserver(()=>{if(S.img)layout()}).observe($('stage'));
+renderChips();
+if(window.claude&&window.claude.use){window.claude.use('downloads').then(d=>{downloads=d}).catch(()=>{})}
+}
+</script>
+</body>
+</html>
