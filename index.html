@@ -110,7 +110,10 @@ input[type=color]{position:absolute;opacity:0;width:1px;height:1px}
         <div class="label"><span>사진 크기</span><span id="zoomVal"></span></div>
         <div class="zoomrow">
           <input type="range" id="zoom" min="50" max="300" value="100" aria-label="사진 크기">
-          <button class="ghost" id="reset">가운데로</button>
+        </div>
+        <div class="row" style="margin-top:6px">
+          <button class="mini" id="reset">가운데로</button>
+          <button class="mini" id="fit">원래 크기로</button>
         </div>
         <p class="hint">사진을 손가락으로 끌어 옮기고, 두 손가락으로 크기를 바꿔요.</p>
       </div>
@@ -257,7 +260,8 @@ $('bgs').onclick=e=>{const b=e.target.closest('[data-b]');if(!b)return;S.bg=b.da
 $('color').oninput=e=>{S.color=e.target.value;S.bg='custom';refresh(true)};
 $('blur').oninput=e=>{S.blur=+e.target.value;refresh(true)};
 $('zoom').oninput=e=>{S.scale=e.target.value/100;draw()};
-$('reset').onclick=()=>{S.scale=1;S.ox=0;S.oy=0;draw()};
+$('reset').onclick=()=>{S.ox=0;S.oy=0;draw()};
+$('fit').onclick=()=>{S.scale=1;S.ox=0;S.oy=0;draw()};
 $('safeOn').onchange=layout;
 function setMode(m){S.mode=m;for(const b of $('modes').children)b.setAttribute('aria-pressed',b.dataset.m===m);$('paintBox').hidden=m!=='paint';$('frame').classList.toggle('paint',m==='paint');if(m==='paint'&&S.img&&!S.pb)pbInit()}
 $('modes').onclick=e=>{const b=e.target.closest('[data-m]');if(b)setMode(b.dataset.m)};
